@@ -11,6 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Servers migrated before this file was renamed already have the table
+        if (Schema::hasTable('states')) {
+            return;
+        }
+
         Schema::create('states', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
@@ -25,6 +30,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('states');
+        // Intentionally empty: the table may pre-date this migration, and dropping it would lose data.
     }
 };

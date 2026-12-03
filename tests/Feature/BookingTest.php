@@ -28,7 +28,7 @@ class BookingTest extends TestCase
             'consignee' => ['consigneeName' => 'Consignee', 'receiverName' => 'Receiver', 'consigneeState' => 1],
             'parcels' => [['length' => 10, 'width' => 10, 'height' => 10, 'weight' => 5, 'numBoxes' => 2, 'volWeight' => 3]],
             'invoices' => [['invoiceNumber' => 'INV-1', 'invoiceAmount' => 1000]],
-            'rates' => ['freight' => 100, 'fuel' => 10, 'awbFee' => 20, 'total' => 130, 'gst' => 23.4, 'grandTotal' => 153.4],
+            'rates' => ['cft' => 10, 'freight' => 100, 'fuel' => 10, 'awbFee' => 20, 'total' => 130, 'gst' => 23.4, 'grandTotal' => 153.4],
         ], $override);
     }
 
@@ -115,6 +115,39 @@ class BookingTest extends TestCase
         $branch = $this->makeBranch('BKF');
         $res = $this->actingAs($super)->postJson('/api/shipments', $this->payload(['branchId' => $branch->id]))->assertCreated();
         $this->assertSame($branch->id, $res->json('data.branch_id'));
+    }
+
+    public function test_weights_and_yield_are_recalculated_on_the_server(): void
+    {
+        $admin = $this->makeUser('branch-admin', $this->makeBranch('BKH'));
+        $parcels = [['length' => 50, 'width' => 40, 'height' => 30, 'weight' => 5, 'numBoxes' => 2, 'volWeight' => 999]];
+        $rates = ['cft' => 10, 'freight' => 1000, 'fuel' => 100, 'chargeableWeight' => 1, 'packageYield' => 999];
+
+        $res = $this->actingAs($admin)->postJson('/api/shipments', $this->payload(compact('parcels', 'rates')))->assertCreated();
+        $shipment = Shipment::findOrFail($res->json('data.id'));
+        $this->assertEquals(44.44, $shipment->parcels()->first()->volumetric_weight);
+        $this->assertEquals(44.44, $shipment->charges->chargeable_weight);
+        $this->assertEquals(24.75, $shipment->charges->package_yield);
+
+        $payload = $this->payload(['parcels' => $parcels, 'rates' => $rates, 'service' => ['serviceType' => 'Apex']]);
+        $this->actingAs($admin)->putJson("/api/shipments/{$shipment->id}", $payload)->assertOk();
+        $this->assertEquals(24.00, $shipment->charges()->first()->chargeable_weight);
+        $this->assertEquals(45.83, $shipment->charges()->first()->package_yield);
+    }
+
+    public function test_yield_below_branch_door_minimum_is_rejected(): void
+    {
+        $branch = $this->makeBranch('BKI');
+        $branch->forceFill(['yield_ratio_door' => 30, 'yield_ratio_warehouse' => 1])->save();
+        $admin = $this->makeUser('branch-admin', $branch);
+        $payload = $this->payload(['rates' => ['freight' => 100, 'fuel' => 10]]); // 110 / 10 kg = 11
+
+        $this->actingAs($admin)->postJson('/api/shipments', $payload)
+            ->assertStatus(422)->assertJsonValidationErrors('rates.packageYield');
+        $this->assertSame(0, Shipment::count());
+
+        $shipment = $this->makeShipment($branch, 'draft');
+        $this->actingAs($admin)->putJson("/api/shipments/{$shipment->id}", $payload)->assertStatus(422);
     }
 
     public function test_warehouse_users_cannot_book(): void

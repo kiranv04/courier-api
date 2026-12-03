@@ -30,7 +30,7 @@ class Branch extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
-        'yield_ratio' => 'decimal:2',
+        'yield_ratio_door' => 'decimal:2',
     ];
 
     public function location()

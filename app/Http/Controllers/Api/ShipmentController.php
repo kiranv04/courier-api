@@ -96,7 +96,6 @@ class ShipmentController extends Controller
             'parcels.*.height'      => 'required_if:service.service,Parcel|numeric|min:0.01|max:99999999.99',
             'parcels.*.weight'      => 'required_if:service.service,Parcel|numeric|min:0.01|max:99999999.99',
             'parcels.*.numBoxes'    => 'required_if:service.service,Parcel|integer|min:1|max:127',
-            'parcels.*.volWeight'   => 'required_if:service.service,Parcel|numeric|min:0|max:99999999.99',
 
             // Invoices - only required for Parcel service
             'invoices'                      => 'required_if:service.service,Parcel|nullable|array',
@@ -109,13 +108,10 @@ class ShipmentController extends Controller
             'docDimensions.width'   => 'required_if:service.service,Document|numeric|min:0.01|max:99999999.99',
             'docDimensions.height'  => 'required_if:service.service,Document|numeric|min:0.01|max:99999999.99',
             'docDimensions.weight'  => 'required_if:service.service,Document|numeric|min:0.01|max:99999999.99',
-            'docDimensions.volWeight'  => 'nullable|numeric|min:0|max:99999999.99',
 
             // Rates
             'rates'                         => 'nullable|array',
-            'rates.cft'                     => 'nullable|decimal:0,2|min:0|max:99999999.99',
-            'rates.chargeableWeight'        => 'nullable|numeric|min:0|max:99999999.99',
-            'rates.packageYield'            => 'nullable|numeric|min:0|max:99999999.99',
+            'rates.cft'                     => $this->cftRules($request),
             'rates.freight'                 => 'nullable|numeric|min:0|max:99999999.99',
             'rates.fuel'                    => 'nullable|numeric|min:0|max:99999999.99',
             'rates.awbFee'                  => 'nullable|numeric|min:0|max:99999999.99',
@@ -135,6 +131,10 @@ class ShipmentController extends Controller
             'rates.gst'                     => 'nullable|numeric|min:0|max:99999999.99',
             'rates.grandTotal'              => 'nullable|numeric|min:0|max:99999999.99',
         ]);
+
+        $data = $this->applyWeights($data, auth()->user()->hasAnyRole(['super-admin', 'admin'])
+            ? $data['branchId']
+            : auth()->user()->owner_id);
 
         $clean = fn($val) => ($val === '' || $val === null) ? null : $val;
 
@@ -210,7 +210,7 @@ class ShipmentController extends Controller
                     'height'     => $doc['height'],
                     'weight'     => $doc['weight'],
                     'num_boxes'  => 1,
-                    'volumetric_weight' => $doc['volWeight'] ?? null,
+                    'volumetric_weight' => $doc['volWeight'],
                 ]);
             }   
 
@@ -372,7 +372,6 @@ class ShipmentController extends Controller
             'parcels.*.height'      => 'required_if:service.service,Parcel|numeric|min:0.01|max:99999999.99',
             'parcels.*.weight'      => 'required_if:service.service,Parcel|numeric|min:0.01|max:99999999.99',
             'parcels.*.numBoxes'    => 'required_if:service.service,Parcel|integer|min:1|max:127',
-            'parcels.*.volWeight'   => 'nullable|numeric|min:0|max:99999999.99',
 
             'invoices'                      => 'required_if:service.service,Parcel|nullable|array',
             'invoices.*.invoiceNumber'      => 'required_if:service.service,Parcel|string|max:255',
@@ -383,12 +382,9 @@ class ShipmentController extends Controller
             'docDimensions.width'   => 'required_if:service.service,Document|numeric|min:0.01|max:99999999.99',
             'docDimensions.height'  => 'required_if:service.service,Document|numeric|min:0.01|max:99999999.99',
             'docDimensions.weight'  => 'required_if:service.service,Document|numeric|min:0.01|max:99999999.99',
-            'docDimensions.volWeight' => 'nullable|numeric|min:0|max:99999999.99',
 
             'rates'                         => 'nullable|array',
-            'rates.cft'                     => 'nullable|decimal:0,2|min:0|max:99999999.99',
-            'rates.chargeableWeight'        => 'nullable|numeric|min:0|max:99999999.99',
-            'rates.packageYield'            => 'nullable|numeric|min:0|max:99999999.99',
+            'rates.cft'                     => $this->cftRules($request),
             'rates.freight'                 => 'nullable|numeric|min:0|max:99999999.99',
             'rates.fuel'                    => 'nullable|numeric|min:0|max:99999999.99',
             'rates.awbFee'                  => 'nullable|numeric|min:0|max:99999999.99',
@@ -412,6 +408,10 @@ class ShipmentController extends Controller
         if ($shipment->status === 'booked' && $data['status'] === 'draft') {
             return response()->json(['message' => 'A booked shipment cannot be moved back to draft.'], 422);
         }
+
+        $data = $this->applyWeights($data, auth()->user()->hasAnyRole(['super-admin', 'admin'])
+            ? $data['branchId']
+            : $shipment->branch_id);
 
         try {
             DB::beginTransaction();
@@ -475,7 +475,7 @@ class ShipmentController extends Controller
                         'height'    => $p['height'],
                         'weight'    => $p['weight'],
                         'num_boxes' => $p['numBoxes'],
-                        'volumetric_weight' => $p['volWeight'] ?? null,
+                        'volumetric_weight' => $p['volWeight'],
                     ])->toArray()
                 );
             } elseif ($s['service'] === 'Document' && !empty($data['docDimensions'])) {
@@ -486,7 +486,7 @@ class ShipmentController extends Controller
                     'height'             => $doc['height'],
                     'weight'             => $doc['weight'],
                     'num_boxes'          => 1,
-                    'volumetric_weight'  => $doc['volWeight'] ?? round(($doc['length'] * $doc['width'] * $doc['height']) / 27000, 2),
+                    'volumetric_weight'  => $doc['volWeight'],
                 ]);
             }
 
@@ -592,6 +592,60 @@ class ShipmentController extends Controller
             DB::rollBack();
             return response()->json(['message' => 'Failed to update shipment', 'error' => $this->errorDetail($e)], 500);
         }
+    }
+
+    /** CFT drives volumetric weight for every service type except Apex. */
+    private function cftRules(Request $request): array
+    {
+        $needed = $request->filled('rates') && $request->input('service.serviceType') !== 'Apex';
+
+        return [\Illuminate\Validation\Rule::requiredIf($needed), 'nullable', 'decimal:0,2', 'min:' . ($needed ? 1 : 0), 'max:99999999.99'];
+    }
+
+    /**
+     * Volumetric weight, chargeable weight and yield are always derived here, never taken from the client.
+     * Mirrors courier-ui/src/utils/weight.js.
+     */
+    private function applyWeights(array $data, int|string $branchId): array
+    {
+        $apex = ($data['service']['serviceType'] ?? null) === 'Apex';
+        $divisor = $apex ? 5000 : 27000;
+        $cft = $apex ? 1 : ($data['rates']['cft'] ?? 1);
+        $actual = $volumetric = 0;
+
+        $measure = function (array $p, int $boxes) use ($divisor, $cft, &$actual, &$volumetric) {
+            $p['volWeight'] = round($p['length'] * $p['width'] * $p['height'] / $divisor * $boxes * $cft, 2);
+            $actual += $p['weight'] * $boxes;
+            $volumetric += $p['volWeight'];
+            return $p;
+        };
+
+        if ($data['service']['service'] === 'Parcel') {
+            $data['parcels'] = array_map(fn ($p) => $measure($p, (int) $p['numBoxes']), $data['parcels'] ?? []);
+        } else {
+            $data['docDimensions'] = $measure($data['docDimensions'], 1);
+        }
+
+        if (empty($data['rates'])) {
+            return $data;
+        }
+
+        $chargeable = max(round($actual, 2), round($volumetric, 2));
+        $yield = $chargeable > 0
+            ? round(round(($data['rates']['freight'] ?? 0) + ($data['rates']['fuel'] ?? 0), 2) / $chargeable, 2)
+            : 0;
+        $minimum = (float) \App\Models\Branch::findOrFail($branchId)->yield_ratio_door;
+
+        if ($yield < $minimum) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'rates.packageYield' => sprintf('Yield %.2f is below the branch minimum of %.2f', $yield, $minimum),
+            ]);
+        }
+
+        $data['rates']['chargeableWeight'] = $chargeable;
+        $data['rates']['packageYield'] = $yield;
+
+        return $data;
     }
 
     public function track(string $awb)

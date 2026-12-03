@@ -129,6 +129,31 @@ class ValidationTest extends TestCase
         $this->assertSame(1, \App\Models\Customer::count());
     }
 
+    public function test_individual_customer_address_gst_is_saved(): void
+    {
+        $super = $this->actor('super-admin');
+        $branch = new Branch();
+        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '9876543210',
+            'email' => 'a@a.test', 'yield_ratio_door' => 1, 'yield_ratio_warehouse' => 1, 'state_id' => 1])->save();
+        $address = fn (string $p) => ["{$p}_name" => 'B', "{$p}_address_line1" => 'x', "{$p}_city" => 'c', "{$p}_pincode" => '560001',
+            "{$p}_phone" => '9876543210', "{$p}_state_id" => 1];
+        $payload = $address('billing') + $address('shipping') + [
+            'branch_id' => $branch->id, 'company_name' => 'Ind', 'customer_type' => 'corporate', 'type' => 'individual', 'same_address' => '0',
+            'gst_number' => '29ABCDE1234F1Z5', 'billing_gst_number' => '29ABCDE1234F1Z5', 'shipping_gst_number' => '33ABCDE1234F1Z5',
+        ];
+
+        $id = $this->actingAs($super)->postJson('/api/customers', $payload)->assertCreated()->json('data.id');
+        $customer = \App\Models\Customer::findOrFail($id);
+        $gst = fn (string $type) => $customer->addresses()->where('address_type', $type)->value('gst_number');
+        $this->assertSame('29ABCDE1234F1Z5', $customer->gst_number);
+        $this->assertSame('29ABCDE1234F1Z5', $gst('billing'));
+        $this->assertSame('33ABCDE1234F1Z5', $gst('shipping'));
+
+        $this->actingAs($super)->putJson("/api/customers/{$id}", array_replace($payload, ['shipping_gst_number' => '32ABCDE1234F1Z5']))->assertOk();
+        $this->assertSame('29ABCDE1234F1Z5', $gst('billing'));
+        $this->assertSame('32ABCDE1234F1Z5', $gst('shipping'));
+    }
+
     public function test_customer_update_works_via_post_with_method_spoofing(): void
     {
         $super = $this->actor('super-admin');

@@ -71,6 +71,7 @@ class CustomerController extends Controller
             'billing_pincode'         => 'required|digits:6',
             'billing_phone'           => 'required|regex:/^[6-9]\d{9}$/',
             'billing_email'           => 'nullable|email|max:100',
+            'billing_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
             'billing_state_id'        => 'required|exists:states,id',
             // Shipping (required only when different)
             'shipping_name'             => 'required_if:same_address,false|string|max:150',
@@ -81,6 +82,7 @@ class CustomerController extends Controller
             'shipping_pincode'          => 'required_if:same_address,false|required_with:shipping_name|digits:6',
             'shipping_phone'            => 'required_if:same_address,false|required_with:shipping_name|regex:/^[6-9]\d{9}$/',
             'shipping_email'            => 'nullable|email|max:100',
+            'shipping_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
         ]);
 
         if ($request->hasFile('gst_image_path')) {
@@ -133,7 +135,7 @@ class CustomerController extends Controller
             'city'                => $data['billing_city'],
             'state_id'            => $data['billing_state_id'],
             'pincode'             => $data['billing_pincode'],
-            'gst_number'          => $data['gst_number'] ?? null,
+            'gst_number'          => $data['billing_gst_number'] ?? $data['gst_number'] ?? null,
             'is_default_pickup'   => $sameAddress ? true : false,
         ];
 
@@ -151,7 +153,7 @@ class CustomerController extends Controller
                 'city'                => $data['shipping_city'],
                 'state_id'            => $data['shipping_state_id'],
                 'pincode'             => $data['shipping_pincode'],
-                'gst_number'          => $data['gst_number'] ?? null,
+                'gst_number'          => array_key_exists('shipping_gst_number', $data) ? $data['shipping_gst_number'] : ($data['gst_number'] ?? null),
                 'is_default_pickup'   => false,
             ];
 
@@ -226,6 +228,7 @@ class CustomerController extends Controller
             'billing_pincode'       => 'required_with:billing_name|digits:6',
             'billing_phone'         => 'required_with:billing_name|regex:/^[6-9]\d{9}$/',
             'billing_email'         => 'nullable|email|max:100',
+            'billing_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
             'billing_state_id'      => 'required_with:billing_name|exists:states,id',
 
             'shipping_name'          => 'required_if:same_address,false|string|max:150',
@@ -235,6 +238,7 @@ class CustomerController extends Controller
             'shipping_pincode'       => 'required_if:same_address,false|required_with:shipping_name|digits:6',
             'shipping_phone'         => 'required_if:same_address,false|required_with:shipping_name|regex:/^[6-9]\d{9}$/',
             'shipping_email'         => 'nullable|email|max:100',
+            'shipping_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
             'shipping_state_id'      => 'required_if:same_address,false|required_with:shipping_name|exists:states,id',
         ]);
 
@@ -272,9 +276,9 @@ class CustomerController extends Controller
         $addressFields = [
             'same_address',
             'billing_name', 'billing_address_line1', 'billing_address_line2',
-            'billing_city', 'billing_pincode', 'billing_phone', 'billing_email', 'billing_state_id',
+            'billing_city', 'billing_pincode', 'billing_phone', 'billing_email', 'billing_state_id', 'billing_gst_number',
             'shipping_name', 'shipping_address_line1', 'shipping_address_line2',
-            'shipping_city', 'shipping_pincode', 'shipping_phone', 'shipping_email', 'shipping_state_id',
+            'shipping_city', 'shipping_pincode', 'shipping_phone', 'shipping_email', 'shipping_state_id', 'shipping_gst_number',
         ];
         $addressData = array_intersect_key($data, array_flip($addressFields));
         $data = array_diff_key($data, array_flip($addressFields));
@@ -298,7 +302,7 @@ class CustomerController extends Controller
                 'city'               => $addressData['billing_city'],
                 'state_id'           => $addressData['billing_state_id'],
                 'pincode'            => $addressData['billing_pincode'],
-                'gst_number'         => $gstNumber,
+                'gst_number'         => array_key_exists('billing_gst_number', $addressData) ? $addressData['billing_gst_number'] : $gstNumber,
                 'is_default_pickup'  => $sameAddress,
             ])->save();
 
@@ -318,7 +322,7 @@ class CustomerController extends Controller
                     'city'              => $addressData['shipping_city'],
                     'state_id'          => $addressData['shipping_state_id'],
                     'pincode'           => $addressData['shipping_pincode'],
-                    'gst_number'        => $gstNumber,
+                    'gst_number'        => array_key_exists('shipping_gst_number', $addressData) ? $addressData['shipping_gst_number'] : $gstNumber,
                     'is_default_pickup' => false,
                 ])->save();
             }

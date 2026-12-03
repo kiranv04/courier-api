@@ -52,6 +52,14 @@ class ValidationTest extends TestCase
         $this->get('/api/does-not-exist')->assertStatus(404)->assertJson(['message' => 'Resource not found.']);
     }
 
+    public function test_urls_use_https_behind_a_tls_proxy_but_ignore_other_forwarded_headers(): void
+    {
+        \Illuminate\Support\Facades\Route::get('/api/_url', fn () => response()->json(['url' => url('/x'), 'ip' => request()->ip()]));
+
+        $this->getJson('http://api.test/api/_url', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'evil.test', 'X-Forwarded-For' => '6.6.6.6'])
+            ->assertExactJson(['url' => 'https://api.test/x', 'ip' => '127.0.0.1']);
+    }
+
     public function test_users_role_filter_is_validated(): void
     {
         $super = $this->actor('super-admin');

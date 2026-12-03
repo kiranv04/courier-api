@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
 
+        // TLS ends at the host's proxy; trust only the scheme so client IP and host can't be spoofed.
+        $middleware->trustProxies(at: '*', headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO);
+
         // API-only app: there is no web login page to redirect guests to.
         $middleware->redirectGuestsTo(fn () => null);
 

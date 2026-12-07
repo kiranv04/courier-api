@@ -60,7 +60,7 @@ class CustomerController extends Controller
             'aadhar_number' => 'nullable|digits:12',
             'aadhar_image_path' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
             'contact_person' => 'nullable|string|max:150',
-            'contact_phone' => 'nullable|regex:/^[6-9]\d{9}$/',
+            'contact_phone' => 'nullable|regex:/^\d{11}$/',
             'same_address' => 'boolean',
 
             // Billing – always required
@@ -69,7 +69,7 @@ class CustomerController extends Controller
             'billing_address_line2'   => 'nullable|string|max:255',
                         'billing_city'            => 'required|string|max:100',
             'billing_pincode'         => 'required|digits:6',
-            'billing_phone'           => 'required|regex:/^[6-9]\d{9}$/',
+            'billing_phone'           => 'required|regex:/^\d{11}$/',
             'billing_email'           => 'nullable|email|max:100',
             'billing_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
             'billing_state_id'        => 'required|exists:states,id',
@@ -80,7 +80,7 @@ class CustomerController extends Controller
             'shipping_city'             => 'required_if:same_address,false|required_with:shipping_name|string|max:100',
             'shipping_state_id'         => 'required_if:same_address,false|required_with:shipping_name|exists:states,id',
             'shipping_pincode'          => 'required_if:same_address,false|required_with:shipping_name|digits:6',
-            'shipping_phone'            => 'required_if:same_address,false|required_with:shipping_name|regex:/^[6-9]\d{9}$/',
+            'shipping_phone'            => 'required_if:same_address,false|required_with:shipping_name|regex:/^\d{11}$/',
             'shipping_email'            => 'nullable|email|max:100',
             'shipping_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
         ]);
@@ -218,7 +218,7 @@ class CustomerController extends Controller
             'aadhar_number' => 'nullable|digits:12',
             'aadhar_image_path' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
             'contact_person' => 'nullable|string|max:150',
-            'contact_phone' => 'nullable|regex:/^[6-9]\d{9}$/',
+            'contact_phone' => 'nullable|regex:/^\d{11}$/',
             'same_address' => 'boolean',
 
             'billing_name'          => 'sometimes|required|string|max:150',
@@ -226,7 +226,7 @@ class CustomerController extends Controller
             'billing_address_line2' => 'nullable|string|max:255',
             'billing_city'          => 'required_with:billing_name|string|max:100',
             'billing_pincode'       => 'required_with:billing_name|digits:6',
-            'billing_phone'         => 'required_with:billing_name|regex:/^[6-9]\d{9}$/',
+            'billing_phone'         => 'required_with:billing_name|regex:/^\d{11}$/',
             'billing_email'         => 'nullable|email|max:100',
             'billing_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
             'billing_state_id'      => 'required_with:billing_name|exists:states,id',
@@ -236,7 +236,7 @@ class CustomerController extends Controller
             'shipping_address_line2' => 'nullable|string|max:255',
             'shipping_city'          => 'required_if:same_address,false|required_with:shipping_name|string|max:100',
             'shipping_pincode'       => 'required_if:same_address,false|required_with:shipping_name|digits:6',
-            'shipping_phone'         => 'required_if:same_address,false|required_with:shipping_name|regex:/^[6-9]\d{9}$/',
+            'shipping_phone'         => 'required_if:same_address,false|required_with:shipping_name|regex:/^\d{11}$/',
             'shipping_email'         => 'nullable|email|max:100',
             'shipping_gst_number' => 'nullable|regex:/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z]Z[0-9A-Za-z]$/',
             'shipping_state_id'      => 'required_if:same_address,false|required_with:shipping_name|exists:states,id',

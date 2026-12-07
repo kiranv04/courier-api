@@ -18,14 +18,15 @@ class BranchController extends Controller
 
     public function store(Request $request)
     {
+        if (is_string($request->input('code'))) $request->merge(['code' => strtoupper(trim($request->input('code')))]);
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => 'required|string|max:50|unique:branches,code',
+            'code' => 'required|alpha:ascii|size:3|unique:branches,code',
             'locationId' => 'required|exists:locations,id',
             'addressLine1' => 'required|string|max:255',
             'addressLine2' => 'nullable|string|max:255',
             'addressLine3' => 'nullable|string|max:255',
-            'phone' => 'required|regex:/^[6-9]\d{9}$/',
+            'phone' => 'required|regex:/^\d{11}$/',
             'email' => 'required|email|max:100',
             'yieldRatioDoor' => 'required|numeric|min:0|max:100',
             'yieldRatioWarehouse' => 'required|numeric|min:0|max:100',
@@ -67,14 +68,17 @@ class BranchController extends Controller
 
     public function update(Request $request, Branch $branch)
     {
+        if (is_string($request->input('code'))) $request->merge(['code' => strtoupper(trim($request->input('code')))]);
+        // Legacy codes (not 3 letters) stay valid until someone changes them.
+        $codeRule = $request->input('code') === strtoupper($branch->code) ? ['required', 'string', 'max:50'] : ['required', 'alpha:ascii', 'size:3'];
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => 'required|string|max:50|unique:branches,code,' . $branch->id,
+            'code' => [...$codeRule, \Illuminate\Validation\Rule::unique('branches', 'code')->ignore($branch->id)],
             'locationId' => 'required|exists:locations,id',
             'addressLine1' => 'required|string|max:255',
             'addressLine2' => 'nullable|string|max:255',
             'addressLine3' => 'nullable|string|max:255',
-            'phone' => 'required|regex:/^[6-9]\d{9}$/',
+            'phone' => 'required|regex:/^\d{11}$/',
             'email' => 'required|email|max:100',
             'yieldRatioDoor' => 'required|numeric|min:0|max:100',
             'yieldRatioWarehouse' => 'required|numeric|min:0|max:100',

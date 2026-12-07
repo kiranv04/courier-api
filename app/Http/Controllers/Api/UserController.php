@@ -133,7 +133,7 @@ class UserController extends Controller
             'owner_id'   => [Rule::requiredIf($needsOwner), 'nullable', 'required_with:owner_type', 'integer', 'min:1', $this->ownerExistsRule()],
             'rel_type'   => 'nullable|required_with:rel_id|in:App\Models\Branch,App\Models\Warehouse',
             'rel_id'     => 'nullable|required_with:rel_type|integer|min:1|max:65535',
-            'phone' => 'required|regex:/^[6-9]\d{9}$/',
+            'phone' => 'required|regex:/^\d{11}$/',
             'yield_ratio_door' => 'nullable|numeric|min:0|max:100',
             'yield_ratio_warehouse' => 'nullable|numeric|min:0|max:100',
         ]);
@@ -206,7 +206,7 @@ class UserController extends Controller
             'email'    => 'required|email|string|max:125|unique:users,email,' . $user->id,
             'owner_type' => 'nullable|required_with:owner_id|in:App\Models\Branch,App\Models\Warehouse',
             'owner_id'   => ['nullable', 'required_with:owner_type', 'integer', 'min:1', $this->ownerExistsRule()],
-            'phone' => 'required|regex:/^[6-9]\d{9}$/',
+            'phone' => 'required|regex:/^\d{11}$/',
             'yield_ratio_door' => 'nullable|numeric|min:0|max:100',
             'yield_ratio_warehouse' => 'nullable|numeric|min:0|max:100',
         ]);

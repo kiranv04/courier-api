@@ -23,7 +23,7 @@ class BookingTest extends TestCase
         return array_replace_recursive([
             'status' => 'booked',
             'customer' => ['customerType' => 'cash'],
-            'service' => ['service' => 'Parcel', 'serviceType' => 'Surface'],
+            'service' => ['service' => 'Parcel', 'serviceType' => 'Surface', 'parcelContent' => 'Books'],
             'shipper' => ['shipperName' => 'Shipper'],
             'consignee' => ['consigneeName' => 'Consignee', 'receiverName' => 'Receiver', 'consigneeState' => 1],
             'parcels' => [['length' => 10, 'width' => 10, 'height' => 10, 'weight' => 5, 'numBoxes' => 2, 'volWeight' => 3]],
@@ -103,6 +103,30 @@ class BookingTest extends TestCase
 
         $this->actingAs($admin)->postJson('/api/shipments', $p)->assertCreated();
         $this->actingAs($admin)->postJson('/api/shipments', $p)->assertStatus(422);
+    }
+
+    public function test_parcel_content_is_required_with_min_two_characters(): void
+    {
+        $admin = $this->makeUser('branch-admin', $this->makeBranch('BKF'));
+        foreach (['', 'A'] as $bad) {
+            $this->actingAs($admin)->postJson('/api/shipments', $this->payload(['service' => ['parcelContent' => $bad]]))
+                ->assertJsonValidationErrors('service.parcelContent');
+        }
+        $this->actingAs($admin)->postJson('/api/shipments', $this->payload(['service' => ['parcelContent' => 'Hi']]))->assertCreated();
+    }
+
+    public function test_booked_shipment_and_its_invoice_render_as_pdf(): void
+    {
+        $admin = $this->makeUser('branch-admin', $this->makeBranch('BKG'));
+        $id = $this->actingAs($admin)->postJson('/api/shipments', $this->payload())->assertCreated()->json('data.id');
+
+        $res = $this->actingAs($admin)->get("/api/shipments/{$id}/pdf")->assertOk();
+        $this->assertStringContainsString('application/pdf', $res->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF', $res->getContent());
+
+        $invoice = Invoice::firstOrFail();
+        $res = $this->actingAs($admin)->get("/api/invoices/{$invoice->id}/pdf")->assertOk();
+        $this->assertStringStartsWith('%PDF', $res->getContent());
     }
 
     public function test_head_office_must_choose_a_branch(): void

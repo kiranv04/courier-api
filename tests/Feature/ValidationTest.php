@@ -70,7 +70,7 @@ class ValidationTest extends TestCase
     public function test_head_office_user_creation_checks_owner_and_role_family(): void
     {
         $super = $this->actor('super-admin');
-        $base = ['name' => 'N', 'email' => 'a@t.test', 'password' => 'password123', 'password_confirmation' => 'password123', 'phone' => '9876543210'];
+        $base = ['name' => 'N', 'email' => 'a@t.test', 'password' => 'password123', 'password_confirmation' => 'password123', 'phone' => '09876543210'];
 
         // branch role without owner -> 422 (used to be a DB 500)
         $this->actingAs($super)->postJson('/api/users', $base + ['role' => 'branch-admin'])->assertStatus(422);
@@ -85,7 +85,7 @@ class ValidationTest extends TestCase
         $super = $this->actor('super-admin');
         $res = $this->actingAs($super)->postJson('/api/branches', [
             'name' => 'Alpha', 'code' => 'ALP', 'locationId' => $this->location(), 'addressLine1' => 'x',
-            'phone' => '9876543210', 'email' => 'b@t.test', 'yieldRatioDoor' => 10, 'yieldRatioWarehouse' => 10, 'state' => 1,
+            'phone' => '09876543210', 'email' => 'b@t.test', 'yieldRatioDoor' => 10, 'yieldRatioWarehouse' => 10, 'state' => 1,
         ]);
         $res->assertCreated();
     }
@@ -93,7 +93,7 @@ class ValidationTest extends TestCase
     public function test_delivery_fail_and_cheque_payment_do_not_require_optional_fields(): void
     {
         $branch = new Branch();
-        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '9876543210',
+        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '09876543210',
             'email' => 'a@a.test', 'yield_ratio_door' => 1, 'yield_ratio_warehouse' => 1, 'state_id' => 1])->save();
 
         $agent = $this->actor('branch-delivery', $branch->id, Branch::class);
@@ -115,13 +115,13 @@ class ValidationTest extends TestCase
     {
         $super = $this->actor('super-admin');
         $branch = new Branch();
-        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '9876543210',
+        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '09876543210',
             'email' => 'a@a.test', 'yield_ratio_door' => 1, 'yield_ratio_warehouse' => 1, 'state_id' => 1])->save();
 
         $base = [
             'branch_id' => $branch->id, 'company_name' => 'Acme', 'customer_type' => 'cash', 'type' => 'company',
             'billing_name' => 'B', 'billing_address_line1' => 'x', 'billing_city' => 'c', 'billing_pincode' => '560001',
-            'billing_phone' => '9876543210', 'billing_state_id' => 1,
+            'billing_phone' => '09876543210', 'billing_state_id' => 1,
         ];
 
         // same_address = "0" (multipart string) with no shipping fields -> 422, nothing persisted
@@ -141,10 +141,10 @@ class ValidationTest extends TestCase
     {
         $super = $this->actor('super-admin');
         $branch = new Branch();
-        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '9876543210',
+        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '09876543210',
             'email' => 'a@a.test', 'yield_ratio_door' => 1, 'yield_ratio_warehouse' => 1, 'state_id' => 1])->save();
         $address = fn (string $p) => ["{$p}_name" => 'B', "{$p}_address_line1" => 'x', "{$p}_city" => 'c', "{$p}_pincode" => '560001',
-            "{$p}_phone" => '9876543210', "{$p}_state_id" => 1];
+            "{$p}_phone" => '09876543210', "{$p}_state_id" => 1];
         $payload = $address('billing') + $address('shipping') + [
             'branch_id' => $branch->id, 'company_name' => 'Ind', 'customer_type' => 'corporate', 'type' => 'individual', 'same_address' => '0',
             'gst_number' => '29ABCDE1234F1Z5', 'billing_gst_number' => '29ABCDE1234F1Z5', 'shipping_gst_number' => '33ABCDE1234F1Z5',
@@ -166,7 +166,7 @@ class ValidationTest extends TestCase
     {
         $super = $this->actor('super-admin');
         $branch = new Branch();
-        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '9876543210',
+        $branch->forceFill(['name' => 'A', 'code' => 'A1', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '09876543210',
             'email' => 'a@a.test', 'yield_ratio_door' => 1, 'yield_ratio_warehouse' => 1, 'state_id' => 1])->save();
         $customer = new \App\Models\Customer();
         $customer->forceFill(['branch_id' => $branch->id, 'company_name' => 'Old', 'customer_code' => 'C9',
@@ -175,5 +175,45 @@ class ValidationTest extends TestCase
         // This is how the UI sends multipart edits: POST + _method=PUT
         $this->actingAs($super)->post("/api/customers/{$customer->id}", ['_method' => 'PUT', 'company_name' => 'New'], ['Accept' => 'application/json'])->assertOk();
         $this->assertSame('New', $customer->fresh()->company_name);
+    }
+
+    private function branchPayload(array $over = []): array
+    {
+        return array_merge([
+            'name' => 'Alpha', 'code' => 'ALP', 'locationId' => $this->location(), 'addressLine1' => 'x',
+            'phone' => '09876543210', 'email' => 'b@t.test', 'yieldRatioDoor' => 10, 'yieldRatioWarehouse' => 10, 'state' => 1,
+        ], $over);
+    }
+
+    public function test_phone_must_be_exactly_11_digits(): void
+    {
+        $super = $this->actor('super-admin');
+        foreach (['09876543210' => true, '08012345678' => true, '9876543210' => false, '098765432101' => false, '0987654321a' => false] as $phone => $ok) {
+            $res = $this->actingAs($super)->postJson('/api/branches', $this->branchPayload(['phone' => $phone, 'code' => $ok ? 'AAA' : 'BBB']));
+            $ok ? $res->assertCreated() : $res->assertJsonValidationErrors('phone');
+            if ($ok) { Branch::where('code', 'AAA')->delete(); }
+        }
+    }
+
+    public function test_branch_code_must_be_three_letters_on_create_and_is_uppercased(): void
+    {
+        $super = $this->actor('super-admin');
+        foreach (['AB', 'ABCD', 'AB1', 'A-B'] as $bad) {
+            $this->actingAs($super)->postJson('/api/branches', $this->branchPayload(['code' => $bad]))->assertJsonValidationErrors('code');
+        }
+        $this->actingAs($super)->postJson('/api/branches', $this->branchPayload(['code' => 'blr']))->assertCreated();
+        $this->assertDatabaseHas('branches', ['code' => 'BLR']);
+    }
+
+    public function test_legacy_branch_code_can_stay_but_changed_code_must_be_three_letters(): void
+    {
+        $super = $this->actor('super-admin');
+        $branch = new Branch();
+        $branch->forceFill(['name' => 'Old', 'code' => 'TTBR', 'location_id' => 1, 'address_line_1' => 'x', 'phone' => '09876543210',
+            'email' => 'a@a.test', 'yield_ratio_door' => 1, 'yield_ratio_warehouse' => 1, 'state_id' => 1])->save();
+
+        $this->actingAs($super)->putJson("/api/branches/{$branch->id}", $this->branchPayload(['code' => 'TTBR', 'name' => 'Renamed']))->assertOk();
+        $this->actingAs($super)->putJson("/api/branches/{$branch->id}", $this->branchPayload(['code' => 'TT1']))->assertJsonValidationErrors('code');
+        $this->actingAs($super)->putJson("/api/branches/{$branch->id}", $this->branchPayload(['code' => 'TTB']))->assertOk();
     }
 }

@@ -64,7 +64,7 @@ class AccessControlTest extends TestCase
     {
         return array_merge([
             'name' => 'New User', 'email' => 'n' . rand(1, 99999) . '@t.test', 'role' => $role,
-            'password' => 'password123', 'password_confirmation' => 'password123', 'phone' => '9876543210',
+            'password' => 'password123', 'password_confirmation' => 'password123', 'phone' => '09876543210',
         ], $extra);
     }
 

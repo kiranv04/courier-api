@@ -24,10 +24,11 @@ class WarehouseController extends Controller
      */
     public function store(Request $request)
     {
+        if (is_string($request->input('code'))) $request->merge(['code' => strtoupper(trim($request->input('code')))]);
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => 'required|string|max:100|unique:warehouses,code',
-            'phone' => 'required|regex:/^[6-9]\d{9}$/',
+            'code' => 'required|alpha:ascii|size:3|unique:warehouses,code',
+            'phone' => 'required|regex:/^\d{11}$/',
             'email' => 'required|email|max:125',
             'addressLine1' => 'required|string|max:255',
             'addressLine2' => 'nullable|string|max:255',
@@ -73,14 +74,17 @@ class WarehouseController extends Controller
      */
     public function update(Request $request, Warehouse $warehouse)
     {
+        if (is_string($request->input('code'))) $request->merge(['code' => strtoupper(trim($request->input('code')))]);
+        // Legacy codes (not 3 letters) stay valid until someone changes them.
+        $codeRule = $request->input('code') === strtoupper($warehouse->code) ? ['string', 'max:100'] : ['alpha:ascii', 'size:3'];
         $data = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'code' => 'sometimes|required|string|max:100|unique:warehouses,code,' . $warehouse->id,
+            'code' => ['sometimes', 'required', ...$codeRule, \Illuminate\Validation\Rule::unique('warehouses', 'code')->ignore($warehouse->id)],
             'location_id' => 'sometimes|required|exists:locations,id',
             'addressLine1' => 'required|string|max:255',
             'addressLine2' => 'nullable|string|max:255',
             'addressLine3' => 'nullable|string|max:255',
-            'phone' => 'nullable|regex:/^[6-9]\d{9}$/',
+            'phone' => 'nullable|regex:/^\d{11}$/',
             'email' => 'nullable|email|max:125',
             'region' => 'nullable|string|max:255',
             'pincode' => 'nullable|digits:6',
